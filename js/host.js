@@ -319,7 +319,7 @@ async function create(q) {
   const gold = goldPicked();
   meta = { title: String(q.title || 'Minto Quiz').slice(0, 120), n: Math.min(500, q.qs.length), qz: q.id, streak: gold ? false : $('optStreak').checked, theme: THEME, at: D.serverTimestamp() };
   if (gold) { meta.mode = 'gold'; goldMinSet(+$('optMin').value || 5); }
-  imgP = gold ? Promise.resolve() : loadImgs(); pzLoad();
+  imgP = gold ? Promise.resolve() : loadImgs(); pzLoad(); goneLoad();
   try { await D.set(r(), { meta, state: { phase: 'lobby', q: -1, qs: '-1' } }); }
   catch (e) {
     // chế độ Đào vàng cần luật mới (meta/mode, nhánh gold): chưa dán luật thì báo cho thầy, không tạo phòng
@@ -353,7 +353,7 @@ async function resume(pin) {
   if (!lopLoad()) { LOP = quizClass(quiz); LOPG = true; }
   keys = room.key || {}; answers = room.answers || {};
   setRuns(); GRP = await probeGrp(); setRuns();
-  imgP = loadImgs(); pzLoad();
+  imgP = loadImgs(); pzLoad(); goneLoad();
   await imgP;
   attach();
   return true;
@@ -417,10 +417,15 @@ function lobbyNames() {
   el.querySelectorAll('[data-k]').forEach((b) => { b.onclick = () => kick(b.dataset.k); });
 }
 function kick(uid) {
-  const p = players[uid]; if (!p) return;
-  if (!confirm('Mời "' + p.name + '" ra khỏi phòng?')) return;
+  const p = players[uid]; if (!p) return false;
+  if (!confirm('Mời "' + p.name + '" ra khỏi phòng?')) return false;
+  if (state.phase && state.phase !== 'lobby') { GONE[uid] = p.name; goneSave(); } // đang chơi: giữ điểm để lưu lịch sử
   D.update(r(), { ['players/' + uid]: null, ['kick/' + uid]: true, ['scores/' + uid]: null, ...(meta.mode === 'gold' ? { ['gold/' + uid]: null } : {}) }).catch(fail);
+  return true;
 }
+let GONE = {};
+function goneSave() { try { localStorage.setItem('qz.gone.' + PIN, JSON.stringify(GONE)); } catch (e) {} }
+function goneLoad() { try { GONE = JSON.parse(localStorage.getItem('qz.gone.' + PIN) || '{}') || {}; } catch (e) { GONE = {}; } }
 
 let starting = false;
 // Đếm ngược 3–2–1 trước câu đầu (giống Kahoot), phím Space không bấm được hai lần
@@ -508,6 +513,7 @@ function answerView(q, still) {
   $('bSkip').onclick = () => goReveal(q);
   if ($('bFrz')) $('bFrz').onclick = () => toggleFrz();
   $('bPause').onclick = () => pause();
+  if ($('bPpl')) $('bPpl').onclick = pplOpen;
   stopAns();
   let heard = -1, lastBeep = 0;
   // nhóm câu: nghe câu trả lời của mọi câu trong nhóm, đếm số bạn đã nộp
@@ -562,7 +568,7 @@ function frzSave() { try { localStorage.setItem('qz.frz.' + PIN, JSON.stringify(
 function ctrlBtns(q) {
   const f = FRZ && FRZ.q === q;
   return (untimed(q) ? '<span class="nolim">⏱ Không giới hạn thời gian</span> ' : '<button class="btn' + (f ? ' pri' : '') + '" id="bFrz" title="Dừng / chạy lại đồng hồ, học viên vẫn làm bài (phím P)">' + (f ? '▶ Chạy giờ' : '⏸ Dừng giờ') + '</button> ') +
-    '<button class="btn" id="bPause" title="Dừng tất cả: khoá điện thoại, dừng âm thanh">⏹ Dừng tất cả</button> <button class="btn" id="bSkip">' + (untimed(q) ? 'Chấm bài ⏭' : 'Bỏ qua ⏭') + '</button>';
+    '<button class="btn" id="bPpl" title="Người chơi: xem ai treo máy, mời ra (phím N)">👥</button> <button class="btn" id="bPause" title="Dừng tất cả: khoá điện thoại, dừng âm thanh">⏹ Dừng tất cả</button> <button class="btn" id="bSkip">' + (untimed(q) ? 'Chấm bài ⏭' : 'Bỏ qua ⏭') + '</button>';
 }
 async function toggleFrz() {
   if (state.phase !== 'answer' || untimed(state.q)) return;
@@ -588,10 +594,40 @@ async function unpause() {
   answerView(q);
 }
 function answeredBy(q) { const S = new Set(); span(q).forEach((i) => Object.keys(answers[i] || {}).forEach((k) => { if (players[k]) S.add(k); })); return S; }
+// 💤 treo máy: bạn bỏ trống IDLE_N lượt (câu / nhóm câu) đã chữa gần nhất thì không bắt cả lớp chờ nữa
+const IDLE_N = 2;
+function missedRuns(uid, q) {
+  const starts = []; for (let i = 0; i < q; i += span(i).length) starts.push(i);
+  const done = starts.filter((i) => keys[i]); const joined = (players[uid] && players[uid].at) || 0;
+  let miss = 0;
+  for (let j = done.length - 1; j >= 0; j--) {
+    const i = done[j]; if (keys[i].s && joined > keys[i].s) break; // vào phòng sau lượt này: không tính
+    if (span(i).some((x) => answers[x] && answers[x][uid])) break;
+    miss++;
+  }
+  return miss;
+}
+function idleSet(q) { const S = new Set(); Object.keys(players).forEach((u) => { if (missedRuns(u, q) >= IDLE_N) S.add(u); }); return S; }
 function updAnswered() {
-  const q = state.q, n = answeredBy(q).size, total = Object.keys(players).length;
-  const el = $('na'); if (el) el.textContent = n + '/' + total;
-  if (state.phase === 'answer' && total && n >= total) goReveal(q);
+  const q = state.q, A = answeredBy(q), idle = idleSet(q), ids = Object.keys(players);
+  const need = ids.filter((u) => !idle.has(u) || A.has(u)), n = A.size, total = need.length, zz = ids.length - total;
+  const el = $('na'); if (el) el.textContent = n + '/' + total + (zz ? ' (' + zz + ' 💤)' : '');
+  if (state.phase === 'answer' && total && need.every((u) => A.has(u))) goReveal(q);
+}
+// 👥 danh sách người chơi trong lúc chơi: xem ai treo máy, mời ra
+function pplOpen() {
+  const old = document.getElementById('pplbox'); if (old) { old.remove(); return; }
+  const q = state.q || 0, A = state.phase === 'answer' ? answeredBy(q) : new Set();
+  const L = Object.entries(players).map(([u, p]) => ({ u, name: p.name, m: missedRuns(u, q), a: A.has(u) })).sort((x, y) => y.m - x.m || String(x.name).localeCompare(String(y.name)));
+  const ov = document.createElement('div'); ov.className = 'overlay'; ov.id = 'pplbox';
+  ov.innerHTML = '<div class="card" style="max-width:560px;width:92vw;max-height:80vh;overflow:auto;text-align:left;color:#222;background:#fff;padding:18px 20px;border-radius:14px">' +
+    '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><b style="font-size:20px">👥 Người chơi (' + L.length + ')</b><span style="flex:1"></span><button class="btn sm" id="pplX">Đóng</button></div>' +
+    '<p style="margin:0 0 10px;color:#666;font-size:14px">💤 = bỏ trống ' + IDLE_N + ' lượt gần nhất trở lên: không bắt cả lớp chờ bạn này. Bấm × để mời ra (điểm vẫn lưu trong Lịch sử kết quả).</p>' +
+    L.map((x) => '<div style="display:flex;align-items:center;gap:10px;padding:7px 4px;border-top:1px solid #eee;' + (x.m >= IDLE_N ? 'color:#c62828;font-weight:600' : '') + '"><span style="flex:1">' + (x.m >= IDLE_N ? '💤 ' : x.a ? '✅ ' : '') + esc(x.name) + '</span><span style="font-size:13px;color:#888">' + (x.m ? 'bỏ ' + x.m + ' lượt' : '') + '</span><button class="btn sm" data-pk="' + esc(x.u) + '" title="Mời ra">×</button></div>').join('') + '</div>';
+  document.body.appendChild(ov);
+  ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
+  $('pplX').onclick = () => ov.remove();
+  ov.querySelectorAll('[data-pk]').forEach((b) => { b.onclick = () => { if (kick(b.dataset.pk)) { ov.remove(); setTimeout(pplOpen, 400); } }; });
 }
 function stopAns() { if (ansOff) { [].concat(ansOff).forEach((f) => f()); ansOff = null; } }
 
@@ -609,7 +645,7 @@ async function goReveal(q) {
   if (wasOpen) {
     Sound.timeup();
     ov = document.createElement('div'); ov.className = 'overlay';
-    const all = answeredBy(q).size >= Object.keys(players).length;
+    const A0 = answeredBy(q), I0 = idleSet(q), all = Object.keys(players).every((u) => A0.has(u) || I0.has(u));
     ov.innerHTML = '<div class="timesup">' + (all ? "Everyone's locked in! ✅" : 'Hết giờ! ⏰') + '</div>';
     document.body.appendChild(ov);
   }
@@ -818,7 +854,7 @@ function saveMark(t, retry) {
 }
 async function saveResult() {
   if (savedPin === PIN) return saveMark('✅ Đã lưu vào <a href="ket-qua.html">Lịch sử kết quả</a>');
-  const res = compute(); if (!res.n) return saveMark('');
+  const res = compute(true); if (!res.n) return saveMark('');
   saveMark('Đang lưu vào lịch sử…');
   try {
     const x = await window.MACC.fs(), F = x.F;
@@ -869,9 +905,10 @@ function step1() {
 }
 
 // ---------- tính điểm (tính lại từ đầu, nên tải lại trang vẫn đúng) ----------
-function compute() {
+function compute(withGone) {
   const by = {}, ids = Object.keys(players);
-  ids.forEach((uid) => { by[uid] = { uid, name: players[uid].name, s: 0, k: 0, ok: 0, q: {} }; });
+  if (withGone) Object.keys(GONE).forEach((u) => { if (!players[u]) ids.push(u); });
+  ids.forEach((uid) => { by[uid] = { uid, name: players[uid] ? players[uid].name : GONE[uid], s: 0, k: 0, ok: 0, q: {} }; });
   quiz.qs.forEach((Q, q) => {
     const K = keys[q]; if (!K) return;
     const a = answers[q] || {};
@@ -894,7 +931,7 @@ function compute() {
 }
 
 function csv() {
-  const res = compute(), qs = quiz.qs;
+  const res = compute(true), qs = quiz.qs;
   const head = ['Hạng', 'Tên', 'Tổng điểm', 'Số câu đúng'];
   qs.forEach((Q, i) => { const c = 'Câu ' + lbl(i); head.push(c + ' chọn', c + ' đúng/sai', c + ' điểm', c + ' thời gian (giây)'); });
   const rows = [head];
@@ -942,6 +979,7 @@ document.addEventListener('keydown', (e) => {
   }
   if ((e.key === 'a' || e.key === 'A') && main.querySelector('.gaud')) { e.preventDefault(); gAudToggle(); return; }
   if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && main.querySelector('.gaud')) { e.preventDefault(); audSeek(aud.currentTime + (e.key === 'ArrowLeft' ? -5 : 5)); return; }
+  if ((e.key === 'n' || e.key === 'N') && PIN && state.phase && state.phase !== 'lobby' && state.phase !== 'end') { e.preventDefault(); pplOpen(); return; }
   if (e.key === 'f' || e.key === 'F') full();
   if (e.key === 't' || e.key === 'T') nextTheme();
   if ((e.key === 'p' || e.key === 'P') && PIN && !busy && revealing === -1) { if (state.phase === 'answer') { if (untimed(state.q)) pause(); else toggleFrz(); } else if (isPaused()) unpause(); }

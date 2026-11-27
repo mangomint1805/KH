@@ -2,6 +2,11 @@
 (function () {
   'use strict';
   var NEWS = [
+    { v: '1.24', d: '2026-11-27', items: [
+      '👥 Người chơi (nút 👥 hoặc phím N) ngay trong lúc chơi: xem cả lớp, bạn nào đã trả lời câu này (✅), bạn nào bỏ trống liền 2 lượt trở lên (💤, chữ đỏ). Bấm × để mời một bạn ra khỏi phòng.',
+      'Không phải chờ bạn treo máy nữa: bạn nào bỏ trống liền 2 lượt (câu hoặc nhóm câu) thì máy không đợi bạn đó, cả lớp làm xong là tự chấm. Ô đếm hiện thêm số bạn 💤. Bạn đó trả lời lại là được tính như cũ.',
+      'Bạn bị mời ra giữa chừng vẫn có điểm trong Lịch sử kết quả và file CSV, chỉ không hiện trên bảng xếp hạng nữa.'
+    ] },
     { v: '1.23.1', d: '2026-11-11', items: [
       'Theme Thiên thần: nhạc nền phát trọn cả bài, hết bài nối lại từ đầu liền mạch đúng nhịp (không khựng, không có khoảng lặng).'
     ] },
