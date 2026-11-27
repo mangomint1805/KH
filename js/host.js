@@ -514,6 +514,7 @@ function answerView(q, still) {
   if ($('bFrz')) $('bFrz').onclick = () => toggleFrz();
   $('bPause').onclick = () => pause();
   if ($('bPpl')) $('bPpl').onclick = pplOpen;
+  if ($('bLC')) $('bLC').onclick = lastCall;
   stopAns();
   let heard = -1, lastBeep = 0;
   // nhóm câu: nghe câu trả lời của mọi câu trong nhóm, đếm số bạn đã nộp
@@ -528,7 +529,7 @@ function answerView(q, still) {
   let last = -1;
   clearInterval(timer);
   if (still) return;
-  if (untimed(q)) return; // không giới hạn: không đếm ngược
+  if (untimed(q)) { if (state.endAt - now() < 3600e3) lcTick(q); return; } // không giới hạn: không đếm ngược (trừ khi thầy đã bấm ⏱ 15s)
   timer = setInterval(() => {
     if (FRZ && FRZ.q === q) { const tm = $('tm'); if (tm) { tm.textContent = Math.ceil(FRZ.left / 1000); $('ring').classList.add('frz'); } Sound.hurry(false); return; }
     const ms = Math.max(0, state.endAt - now()), left = Math.min(T, Math.ceil(ms / 1000)), tm = $('tm');
@@ -567,7 +568,7 @@ let FRZ = null;
 function frzSave() { try { localStorage.setItem('qz.frz.' + PIN, JSON.stringify(FRZ)); } catch (e) {} }
 function ctrlBtns(q) {
   const f = FRZ && FRZ.q === q;
-  return (untimed(q) ? '<span class="nolim">⏱ Không giới hạn thời gian</span> ' : '<button class="btn' + (f ? ' pri' : '') + '" id="bFrz" title="Dừng / chạy lại đồng hồ, học viên vẫn làm bài (phím P)">' + (f ? '▶ Chạy giờ' : '⏸ Dừng giờ') + '</button> ') +
+  return (untimed(q) ? (state.endAt - now() < 3600e3 ? '<span class="nolim">⏱ Đang đếm ngược ' + LC_S + ' giây</span> ' : '<span class="nolim">⏱ Không giới hạn thời gian</span> <button class="btn" id="bLC" title="Cho cả lớp ' + LC_S + ' giây cuối rồi tự nộp (phím L)">⏱ Còn ' + LC_S + 's</button> ') : '<button class="btn' + (f ? ' pri' : '') + '" id="bFrz" title="Dừng / chạy lại đồng hồ, học viên vẫn làm bài (phím P)">' + (f ? '▶ Chạy giờ' : '⏸ Dừng giờ') + '</button> ') +
     '<button class="btn" id="bPpl" title="Người chơi: xem ai treo máy, mời ra (phím N)">👥</button> <button class="btn" id="bPause" title="Dừng tất cả: khoá điện thoại, dừng âm thanh">⏹ Dừng tất cả</button> <button class="btn" id="bSkip">' + (untimed(q) ? 'Chấm bài ⏭' : 'Bỏ qua ⏭') + '</button>';
 }
 async function toggleFrz() {
@@ -581,6 +582,30 @@ async function toggleFrz() {
   frzSave(); state = st;
   const b = $('bFrz'); if (b) { const f = FRZ && FRZ.q === q; b.textContent = f ? '▶ Chạy giờ' : '⏸ Dừng giờ'; b.classList.toggle('pri', !!f); }
   toast(FRZ ? '⏸ Đã dừng đồng hồ · học viên vẫn làm bài' : '▶ Đồng hồ chạy tiếp');
+}
+// ⏱ 15s: câu nhóm không giới hạn → đếm ngược 15 giây cho cả lớp, hết giờ điện thoại tự nộp câu đã chọn rồi chấm
+const LC_S = 15;
+async function lastCall() {
+  if (state.phase !== 'answer' || !untimed(state.q) || state.endAt - now() < 3600e3) return;
+  const q = state.q, st = { phase: 'answer', q, qs: String(q), startAt: state.startAt, endAt: Math.round(now()) + LC_S * 1000 };
+  try { await D.set(r('state'), st); } catch (e) { return fail(e); }
+  state = st; toast('⏱ Còn ' + LC_S + ' giây · hết giờ điện thoại tự nộp');
+  const b = $('bLC'); if (b) { b.disabled = true; b.classList.add('pri'); }
+  lcTick(q);
+}
+function lcTick(q) {
+  const C = 2 * Math.PI * 58; let last = -1;
+  clearInterval(timer);
+  timer = setInterval(() => {
+    if (state.phase !== 'answer' || state.q !== q) { clearInterval(timer); return; }
+    const ms = Math.max(0, state.endAt - now()), left = Math.ceil(ms / 1000), tm = $('tm'), ring = $('ring');
+    if (tm) { tm.textContent = left; tm.classList.remove('inf'); }
+    if (ring) ring.classList.toggle('low', left <= 5);
+    const arc = $('arc'); if (arc) arc.style.strokeDashoffset = (C * (1 - Math.min(1, ms / (LC_S * 1000)))).toFixed(1);
+    if (left !== last && left <= 5 && left > 0) { Sound.tick(); Sound.hurry(true); }
+    last = left;
+    if (now() > state.endAt + 1200) goReveal(q); // chờ thêm chút cho điện thoại tự nộp kịp
+  }, 200);
 }
 function closePause() { if (pauseOv) { pauseOv.remove(); pauseOv = null; } }
 async function unpause() {
@@ -979,6 +1004,7 @@ document.addEventListener('keydown', (e) => {
   }
   if ((e.key === 'a' || e.key === 'A') && main.querySelector('.gaud')) { e.preventDefault(); gAudToggle(); return; }
   if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && main.querySelector('.gaud')) { e.preventDefault(); audSeek(aud.currentTime + (e.key === 'ArrowLeft' ? -5 : 5)); return; }
+  if ((e.key === 'l' || e.key === 'L') && PIN && state.phase === 'answer' && $('bLC')) { e.preventDefault(); lastCall(); return; }
   if ((e.key === 'n' || e.key === 'N') && PIN && state.phase && state.phase !== 'lobby' && state.phase !== 'end') { e.preventDefault(); pplOpen(); return; }
   if (e.key === 'f' || e.key === 'F') full();
   if (e.key === 't' || e.key === 'T') nextTheme();

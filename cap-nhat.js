@@ -5,7 +5,8 @@
     { v: '1.24', d: '2026-11-27', items: [
       '👥 Người chơi (nút 👥 hoặc phím N) ngay trong lúc chơi: xem cả lớp, bạn nào đã trả lời câu này (✅), bạn nào bỏ trống liền 2 lượt trở lên (💤, chữ đỏ). Bấm × để mời một bạn ra khỏi phòng.',
       'Không phải chờ bạn treo máy nữa: bạn nào bỏ trống liền 2 lượt (câu hoặc nhóm câu) thì máy không đợi bạn đó, cả lớp làm xong là tự chấm. Ô đếm hiện thêm số bạn 💤. Bạn đó trả lời lại là được tính như cũ.',
-      'Bạn bị mời ra giữa chừng vẫn có điểm trong Lịch sử kết quả và file CSV, chỉ không hiện trên bảng xếp hạng nữa.'
+      'Bạn bị mời ra giữa chừng vẫn có điểm trong Lịch sử kết quả và file CSV, chỉ không hiện trên bảng xếp hạng nữa.',
+      '⏱ Còn 15s (phím L) cho câu nhóm Part 3/4/6/7 không giới hạn giờ: bấm là cả lớp thấy đồng hồ đếm ngược 15 giây trên điện thoại và màn chiếu. Hết giờ, điện thoại tự nộp những câu đã chọn rồi máy chấm luôn.'
     ] },
     { v: '1.23.1', d: '2026-11-11', items: [
       'Theme Thiên thần: nhạc nền phát trọn cả bài, hết bài nối lại từ đầu liền mạch đúng nhịp (không khựng, không có khoảng lặng).'
