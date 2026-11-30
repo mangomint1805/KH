@@ -32,7 +32,7 @@ Cài đặt Firebase lần đầu: xem [FIREBASE.md](FIREBASE.md).
 7. **📝 Bài về nhà**: nút 📝 ở bộ câu hỏi tạo link `hw.html?id=…` có hạn nộp; học sinh làm, nộp một lần, xem điểm + đáp án; thầy xem bảng ở `ket-qua.html` thẻ Bài về nhà. Cần luật Firestore mới (FIREBASE.md).
 8. **📌 Đề đã dùng với lớp nào**: nhãn dưới mỗi bộ (lớp, ngày, ▶ trên lớp / ⛏️ Đào vàng / 📝 về nhà / ✋ đánh dấu tay; nhãn vàng ≈ khi trùng nhiều câu với bộ lớp đó đã làm, so theo nội dung câu + đáp án). Tạo phòng (ô **Lớp**) và Giao về nhà (ô **Giao cho lớp**) cảnh báo nếu lớp đã làm, bấm **Vẫn dùng** để tiếp. Nút **📌 Đã dùng** để tự đánh dấu / bỏ đánh dấu.
 
-Phím tắt trên màn host: **Space / Enter** sang bước tiếp, **F** toàn màn hình. Góc trái dưới có nút bật/tắt nhạc nền và âm báo (âm thanh tự tạo bằng WebAudio).
+Phím tắt trên màn host: **Space / Enter** sang bước tiếp, **F** toàn màn hình, **J** chọn tới câu (phòng chờ, bảng xếp hạng, lúc chữa; câu đã chơi bị khoá). Góc trái dưới có nút bật/tắt nhạc nền và âm báo (âm thanh tự tạo bằng WebAudio).
 
 ## Tính điểm
 
@@ -82,6 +82,7 @@ cd test/emu && npx firebase-tools emulators:start --project minto-english
 node test/server.js                           # cửa sổ khác: http://127.0.0.1:8000/KH/
 node test/e2e.js "Kahoot - ….xlsx"            # chơi thử cả trận: 1 host + 4 người chơi (hình, tạm dừng, thanh tham gia…)
 node test/e2e-board.js "Kahoot - ….xlsx"      # 7 người, xem hiệu ứng bảng xếp hạng (lội ngược dòng)
+node test/e2e-jump.js "Kahoot - ….xlsx"       # 🔢 chọn tới câu: bắt đầu từ câu 5, nhảy tới câu 11
 node test/e2e-nhom.js                         # 📦 nhóm câu: 3 người chơi, nộp cả nhóm, chữa từng câu, bộ cũ, bài về nhà
 ```
 

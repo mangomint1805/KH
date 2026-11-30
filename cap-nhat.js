@@ -2,6 +2,10 @@
 (function () {
   'use strict';
   var NEWS = [
+    { v: '1.25', d: '2026-11-30', items: [
+      '🔢 Chọn tới câu (nút 🔢 ở góc trái dưới hoặc phím J): ở phòng chờ thì bắt đầu trò chơi từ câu bạn chọn; lúc chữa hoặc đang xem bảng xếp hạng thì nhảy thẳng tới câu đó, bỏ qua các câu ở giữa.',
+      'Câu bỏ qua không tính điểm và vẫn chọn lại được sau. Câu đã chơi bị làm mờ, không mở lại được, để học viên không phải nộp lại.'
+    ] },
     { v: '1.24', d: '2026-11-27', items: [
       '👥 Người chơi (nút 👥 hoặc phím N) ngay trong lúc chơi: xem cả lớp, bạn nào đã trả lời câu này (✅), bạn nào bỏ trống liền 2 lượt trở lên (💤, chữ đỏ). Bấm × để mời một bạn ra khỏi phòng.',
       'Không phải chờ bạn treo máy nữa: bạn nào bỏ trống liền 2 lượt (câu hoặc nhóm câu) thì máy không đợi bạn đó, cả lớp làm xong là tự chấm. Ô đếm hiện thêm số bạn 💤. Bạn đó trả lời lại là được tính như cũ.',

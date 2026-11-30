@@ -435,7 +435,7 @@ function start() {
   const ov = document.createElement('div'); ov.className = 'overlay'; document.body.appendChild(ov);
   let n = 3;
   const step = () => {
-    if (n === 0) { ov.remove(); (meta.mode === 'gold' ? goldStart() : goShow(0)).finally(() => { starting = false; }); return; }
+    if (n === 0) { ov.remove(); (meta.mode === 'gold' ? goldStart() : goShow(JUMP)).finally(() => { starting = false; }); return; }
     ov.innerHTML = '<div class="t">' + esc(meta.title) + '</div><div class="big" key="' + n + '">' + n + '</div><div class="t" style="font-size:26px">Chuẩn bị nhé!</div>';
     Sound.count(n); n--; setTimeout(step, 1000);
   };
@@ -653,6 +653,34 @@ function pplOpen() {
   ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
   $('pplX').onclick = () => ov.remove();
   ov.querySelectorAll('[data-pk]').forEach((b) => { b.onclick = () => { if (kick(b.dataset.pk)) { ov.remove(); setTimeout(pplOpen, 400); } }; });
+}
+// 🔢 Chọn tới câu nào: ở phòng chờ (bắt đầu từ câu đó), bảng điểm hoặc lúc chữa. Câu đã chơi thì không mở lại (học sinh không nộp lại được).
+let JUMP = 0;
+const canJump = () => PIN && quiz && !busy && !starting && revealing === -1 && ['lobby', 'board', 'reveal'].includes(state.phase) && meta.mode !== 'gold';
+function jumpOpen() {
+  const old = document.getElementById('jumpbox'); if (old) { old.remove(); return; }
+  if (!canJump()) { toast('Chọn câu được khi đang ở phòng chờ, bảng điểm hoặc lúc chữa câu'); return; }
+  const n = quiz.qs.length, cur = state.phase === 'lobby' ? -1 : state.q, items = [];
+  for (let i = 0; i < n; i++) {
+    const R = grpOf(i); if (R && i !== R.f) continue;
+    const last = R ? R.l : i, here = cur >= i && cur <= last;
+    items.push({ i, t: R ? lbl(R.f) + '–' + lbl(R.l) : String(lbl(i)), done: here || !!keys[i] || !!keys[last], here });
+  }
+  const ov = document.createElement('div'); ov.className = 'overlay'; ov.id = 'jumpbox';
+  ov.innerHTML = '<div class="card jumpc" role="dialog" aria-label="Chọn tới câu"><div class="jh"><b>🔢 Chọn tới câu</b><span style="flex:1"></span><button class="btn sm" id="jumpX">Đóng</button></div>' +
+    '<p class="jp">' + (state.phase === 'lobby' ? 'Bắt đầu trò chơi từ câu bạn chọn.' : 'Bỏ qua các câu ở giữa, chuyển thẳng tới câu bạn chọn. Câu bỏ qua không tính điểm, sau này vẫn chọn lại được.') + ' Câu đã chơi bị làm mờ.</p>' +
+    '<div class="jg">' + items.map((x) => '<button class="btn jq' + (x.done ? ' done' : '') + (x.here ? ' here' : '') + '" data-j="' + x.i + '"' + (x.done ? ' disabled title="Đã chơi"' : '') + '>' + x.t + '</button>').join('') + '</div></div>';
+  document.body.appendChild(ov);
+  ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
+  $('jumpX').onclick = () => ov.remove();
+  ov.querySelectorAll('[data-j]').forEach((b) => { b.onclick = () => { ov.remove(); jumpTo(+b.dataset.j); }; });
+}
+function jumpTo(t) {
+  if (!canJump() || keys[t]) return;
+  const R = grpOf(t); if (R) t = R.f;
+  zoomClose();
+  if (state.phase === 'lobby') { if (!Object.keys(players).length) { toast('Chưa có ai vào phòng'); return; } JUMP = t; start(); return; }
+  busy = true; Promise.resolve(goShow(t)).catch(fail).finally(() => { busy = false; });
 }
 function stopAns() { if (ansOff) { [].concat(ansOff).forEach((f) => f()); ansOff = null; } }
 
@@ -1010,10 +1038,12 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 't' || e.key === 'T') nextTheme();
   if ((e.key === 'p' || e.key === 'P') && PIN && !busy && revealing === -1) { if (state.phase === 'answer') { if (untimed(state.q)) pause(); else toggleFrz(); } else if (isPaused()) unpause(); }
   if ((e.key === 'q' || e.key === 'Q') && PIN && state.phase === 'reveal') { e.preventDefault(); qvOpen(); return; }
+  if ((e.key === 'j' || e.key === 'J') && PIN && state.phase && state.phase !== 'end') { e.preventDefault(); jumpOpen(); return; }
 });
 function full() { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }
 $('bFull').onclick = full;
 $('bTheme').onclick = nextTheme;
+$('bJump').onclick = jumpOpen;
 const pref = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v === '1'; } catch (e) { return d; } };
 const setPref = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch (e) {} };
 function paintCtl() { $('bMusic').style.opacity = Sound.music && Sound.musicVol > 0 ? 1 : 0.4; $('bSfx').style.opacity = Sound.sfx ? 1 : 0.4; }
